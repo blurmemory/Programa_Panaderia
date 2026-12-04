@@ -32,7 +32,9 @@ Los valores se validan en el formulario antes de crear o actualizar, y también 
 Programa_Panaderia/
 ├── pom.xml                         Dependencias y configuración de Maven/JavaFX
 ├── docker-compose.yml              Servicio local Oracle Database Free
-├── .env                            Credencial local (no se versiona)
+├── .env.example                    Plantilla de configuración local
+├── .env                            Credenciales locales (no se versionan)
+├── sql/crear_usuario.sql           Crea el usuario de aplicación en Oracle
 ├── sql/crear_tabla.sql             Esquema y datos de ejemplo
 └── src/main/
     ├── java/module-info.java       Módulos Java y accesos JavaFX
@@ -69,74 +71,120 @@ Los campos booleanos se almacenan como `NUMBER(1)` con restricciones a `0` y `1`
 
 ## Requisitos
 
-- Windows 10/11.
+- Windows, macOS o Linux con soporte para Docker Desktop/Docker Engine y la imagen Oracle Database Free.
 - JDK 17 o superior (JavaFX configurado en `pom.xml` es versión 21.0.6).
 - Docker Desktop con Docker Compose.
 - Puerto `1521` disponible.
-- Maven instalado, o usar el Maven Wrapper `mvnw.cmd` incluido.
+- Conexión a Internet en la primera compilación para descargar Maven y dependencias.
+- Una cuenta Oracle Container Registry que haya aceptado los términos de la imagen Database Free.
 
-## Preparar Oracle y ejecutar en Windows
+## Preparar Oracle y ejecutar
 
-Abre PowerShell en la carpeta raíz del proyecto.
+Los pasos de base de datos se ejecutan una vez en una instalación nueva. Para Windows, abre PowerShell en la raíz del proyecto. En macOS/Linux usa la terminal y cambia `.\` por `./` en las rutas locales.
 
-1. Comprueba que exista `.env` y que contenga una contraseña local, por ejemplo:
+1. En [Oracle Container Registry](https://container-registry.oracle.com/ords/ocr/ba/database/free), inicia sesión y acepta los términos de uso de **Oracle Database Free**. Después inicia sesión con Docker:
 
-   ```dotenv
-   ORACLE_PASSWORD=TuClaveLocal123
+   ```bash
+   docker login container-registry.oracle.com
    ```
 
-   No compartas ni publiques `.env`. Está excluido por `.gitignore`. La contraseña debe cumplir los requisitos de Oracle; evita colocar secretos reales del trabajo o de otras cuentas.
+2. Crea la configuración privada a partir de la plantilla:
 
-2. Inicia Oracle:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   En macOS/Linux: `cp .env.example .env`.
+
+   Edita `.env` y reemplaza las dos contraseñas de ejemplo. `ORACLE_PASSWORD` es para el usuario administrativo `SYSTEM` del contenedor nuevo; `DB_PASSWORD` será la contraseña del usuario de aplicación `PANADERIA`. Usa una clave local compatible con Oracle. No compartas ni publiques `.env`.
+
+3. Inicia Oracle y espera a que el servicio esté listo:
 
    ```powershell
    docker compose up -d
    docker compose ps
    ```
 
-   Espera a que el servicio figure como `healthy`. El primer arranque puede tardar varios minutos.
+   Espera a que el servicio figure como `healthy`. El primer arranque puede tardar varios minutos y descargar una imagen grande. Docker Compose asigna un nombre propio al contenedor para evitar choques con otros proyectos.
 
-3. Crea la tabla y carga los cinco productos de ejemplo. Ejecuta este paso una sola vez para una base vacía:
+4. Crea el usuario de aplicación en la PDB `FREEPDB1`. Copia el script al contenedor e inicia SQL*Plus conectado como `SYSTEM`:
 
    ```powershell
-   Get-Content .\sql\crear_tabla.sql | docker exec -i oracle-free sqlplus -L -s "system/$env:ORACLE_PASSWORD@//localhost:1521/FREEPDB1"
+   docker compose cp .\sql\crear_usuario.sql oracle-free:/tmp/crear_usuario.sql
+   docker compose exec -it oracle-free sqlplus -L system@//localhost:1521/FREEPDB1
    ```
 
-   El script crea la tabla `productos` y hace `COMMIT` de los registros de ejemplo. No lo repitas sobre una tabla existente; Oracle devolverá que la tabla ya existe.
+   En macOS/Linux, usa `./sql/crear_usuario.sql` como ruta local en el comando `docker compose cp`.
 
-4. Compila y abre la aplicación:
+   SQL*Plus solicitará la clave `ORACLE_PASSWORD`. En el prompt `SQL>` ejecuta:
+
+   ```sql
+   @/tmp/crear_usuario.sql
+   exit
+   ```
+
+   Cuando el script la solicite, escribe la misma clave definida como `DB_PASSWORD` en `.env`. El usuario obtiene permisos solo para conectarse y crear sus tablas.
+
+5. Crea `PANADERIA.PRODUCTOS` y carga los cinco datos de ejemplo conectándote como el usuario de aplicación:
+
+   ```powershell
+   docker compose cp .\sql\crear_tabla.sql oracle-free:/tmp/crear_tabla.sql
+   docker compose exec -it oracle-free sqlplus -L PANADERIA@//localhost:1521/FREEPDB1
+   ```
+
+   En macOS/Linux, usa `./sql/crear_tabla.sql` como ruta local en el comando `docker compose cp`.
+
+   Escribe la clave `DB_PASSWORD` cuando SQL*Plus la solicite y ejecuta:
+
+   ```sql
+   @/tmp/crear_tabla.sql
+   exit
+   ```
+
+   Este script se ejecuta una sola vez en una base nueva. No lo ejecutes si ya existe `PANADERIA.PRODUCTOS`: incluye la creación de la tabla y los datos de ejemplo.
+
+6. Configura `JAVA_HOME` para que apunte a la carpeta del JDK instalado. En PowerShell, reemplaza la ruta de ejemplo por la ruta real de tu JDK:
+
+   ```powershell
+   $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
+   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+   ```
+
+   En macOS/Linux, configura `JAVA_HOME` según la ubicación de tu JDK y añade `$JAVA_HOME/bin` a `PATH`.
+
+7. Compila y abre la aplicación desde la raíz del proyecto:
 
    ```powershell
    .\mvnw.cmd clean javafx:run
    ```
 
-   Si tienes Maven instalado también puedes usar `mvn clean javafx:run`. El directorio de trabajo debe ser la raíz del repositorio para que `ConexionDB` encuentre `.env`.
+   En macOS/Linux, ejecuta `bash ./mvnw clean javafx:run` (el wrapper incluido no depende de que Git conserve permisos de ejecución). El Maven Wrapper descarga la versión de Maven declarada por el repositorio; no es necesario instalar Maven por separado. `ConexionDB` lee `.env` desde el directorio actual.
 
-5. Para detener Oracle sin borrar sus datos:
+8. Para detener Oracle sin borrar sus datos:
 
    ```powershell
    docker compose down
    ```
 
-   `docker compose down -v` elimina el volumen de la base y sus datos; úsalo solo si quieres reiniciar la base desde cero.
+   `docker compose down -v` elimina el volumen de la base y sus datos; no lo uses para detener el proyecto normalmente.
 
 ## Configuración de conexión
 
-`ConexionDB` busca las variables de entorno del sistema primero y después los valores del archivo `.env`. Acepta `DB_URL`, `DB_USER`, `DB_PASSWORD` y `ORACLE_PASSWORD`. La URL y el usuario predeterminados son:
+`ConexionDB` busca las variables de entorno del sistema primero y después los valores del archivo `.env`. Acepta `DB_URL`, `DB_USER` y `DB_PASSWORD`. La URL y el usuario predeterminados son:
 
 ```text
 jdbc:oracle:thin:@//localhost:1521/FREEPDB1
-system
+PANADERIA
 ```
 
-Para la contraseña, prueba primero `DB_PASSWORD` y luego `ORACLE_PASSWORD`. El Compose también toma `ORACLE_PASSWORD` para inicializar Oracle. Cambiar la contraseña en `.env` **no cambia una contraseña ya establecida en el volumen de Docker**; ambas deben coincidir.
+La aplicación usa `DB_PASSWORD`; Docker usa `ORACLE_PASSWORD` solo para inicializar la clave de `SYSTEM` al crear una base nueva. Son credenciales separadas. Cambiar `.env` no cambia las contraseñas guardadas en un volumen ya existente. En ese caso, conserva las claves vigentes o actualiza conscientemente la configuración local.
 
 ### Errores frecuentes
 
 - **`module not found: javafx.controls` / `javafx.fxml` / `com.oracle.database.jdbc`:** abre el proyecto como Maven en IntelliJ, recarga los proyectos Maven y comprueba que Maven pueda descargar dependencias y que esté seleccionado JDK 17 o superior. Inicia con `mvnw.cmd javafx:run`, no ejecutando una clase suelta sin classpath.
-- **Falta la contraseña (`DB_PASSWORD`):** define `ORACLE_PASSWORD` en `.env` y ejecuta desde la raíz del proyecto.
-- **`ORA-01017` (credenciales rechazadas):** la clave configurada no coincide con la que Oracle guardó al inicializar el volumen. Restablece la contraseña de `SYSTEM` o actualiza `.env` a la clave vigente.
-- **`ORA-00942` (tabla no existe):** conecta a `FREEPDB1` y ejecuta `sql/crear_tabla.sql` con el comando de arriba.
+- **Falta la contraseña (`DB_PASSWORD`):** copia `.env.example` a `.env`, configura `DB_PASSWORD` y ejecuta desde la raíz del proyecto.
+- **`ORA-01017` (credenciales rechazadas):** comprueba que `DB_PASSWORD` coincida con la clave de `PANADERIA` y que `ORACLE_PASSWORD` coincida con la clave de `SYSTEM` guardada en el volumen.
+- **`ORA-00942` (tabla no existe):** verifica `DB_USER=PANADERIA`, el servicio `FREEPDB1` y que hayas creado la tabla conectándote como PANADERIA.
 - **Puerto ocupado o Docker no listo:** revisa Docker Desktop, el estado del servicio con `docker compose ps` y que el puerto local `1521` esté libre.
 
 ## Compilar
@@ -146,5 +194,7 @@ Para comprobar el código sin abrir la ventana:
 ```powershell
 .\mvnw.cmd -B clean compile
 ```
+
+En macOS/Linux: `bash ./mvnw -B clean compile`.
 
 Este comando compila, pero no verifica por sí mismo que Oracle esté accesible ni prueba las operaciones CRUD contra una base real.

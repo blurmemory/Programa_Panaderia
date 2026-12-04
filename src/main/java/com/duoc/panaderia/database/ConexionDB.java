@@ -14,18 +14,20 @@ import java.util.Map;
 
 public class ConexionDB {
     private static final String URL_DEFAULT = "jdbc:oracle:thin:@//localhost:1521/FREEPDB1";
-    private static final String USER_DEFAULT = "system";
+    private static final String USER_DEFAULT = "PANADERIA";
+    private static final String DB_PASSWORD_ENV = "DB_PASSWORD";
 
     public static Connection obtenerConexion() throws SQLException {
         Map<String, String> configuracionLocal = cargarConfiguracionLocal();
         String url = obtenerValor("DB_URL", configuracionLocal, URL_DEFAULT);
         String usuario = obtenerValor("DB_USER", configuracionLocal, USER_DEFAULT);
-        String password = obtenerValor("DB_PASSWORD", configuracionLocal, null);
-        if (password == null || password.trim().isEmpty()) {
+        String password = obtenerValor(DB_PASSWORD_ENV, configuracionLocal, null);
+        if ((password == null || password.trim().isEmpty()) && "SYSTEM".equalsIgnoreCase(usuario)) {
             password = obtenerValor("ORACLE_PASSWORD", configuracionLocal, null);
         }
         if (password == null || password.trim().isEmpty()) {
-            throw new SQLException("No se encontró la contraseña de Oracle. Copie .env a .env y configure ORACLE_PASSWORD.");
+            throw new SQLException("No se encontró " + DB_PASSWORD_ENV + " para el usuario " + usuario
+                    + ". Configure " + DB_PASSWORD_ENV + " en el archivo .env.");
         }
         return DriverManager.getConnection(url, usuario, password);
     }

@@ -79,7 +79,7 @@ FXML describe la jerarquia visual y los controles fuera del codigo Java. CSS def
 Declara que el modulo necesita JavaFX Controls, FXML, SQL y el driver Oracle. Tambien abre el controlador para que FXML inyecte controles y abre el modelo para que JavaFX lea propiedades de la tabla.
 
 19. ¿Como se configura la conexion sin dejar la clave en el codigo?
-ConexionDB lee primero variables del sistema y despues valores locales de .env. Se puede usar DB_URL, DB_USER, DB_PASSWORD y ORACLE_PASSWORD. .env esta ignorado por Git. URL y usuario tienen valores locales por defecto.
+ConexionDB lee primero variables del sistema y despues valores locales de .env. Se puede usar DB_URL, DB_USER y DB_PASSWORD. El usuario por defecto es PANADERIA. ORACLE_PASSWORD solo inicializa la clave administrativa SYSTEM de Docker; no es la clave de la aplicacion. .env esta ignorado por Git y .env.example contiene una plantilla sin secretos reales.
 
 20. ¿Que servicio levanta Docker Compose?
 Oracle Database Free, exponiendo el puerto local 1521 y guardando los datos en el volumen oracle-data. El servicio usa ORACLE_PASSWORD del archivo .env al inicializar la base.
@@ -88,7 +88,7 @@ Oracle Database Free, exponiendo el puerto local 1521 y guardando los datos en e
 No. La variable inicializa la clave cuando el volumen se crea por primera vez. Si el volumen ya existe, la clave debe coincidir con la vigente en la base o se debe cambiar explicitamente en Oracle.
 
 22. ¿Como ejecuto la aplicacion en Windows?
-Desde PowerShell, en la raiz: docker compose up -d; esperar a que Oracle este listo; ejecutar el script SQL una vez en una base vacia; y luego .\mvnw.cmd clean javafx:run.
+Desde PowerShell, en la raiz: copiar .env.example a .env y definir claves propias; docker compose up -d; esperar estado healthy; crear PANADERIA con sql/crear_usuario.sql; conectarse como PANADERIA y ejecutar sql/crear_tabla.sql una vez; configurar JAVA_HOME y luego .\mvnw.cmd clean javafx:run. En macOS/Linux se usa bash ./mvnw. El README tiene los comandos detallados.
 
 23. ¿Como se compila sin abrir la ventana?
 Con .\mvnw.cmd -B clean compile.
@@ -97,7 +97,7 @@ Con .\mvnw.cmd -B clean compile.
 Oracle no encuentra la tabla en el esquema o servicio al que se conecto. Se debe confirmar FREEPDB1, el usuario y ejecutar sql/crear_tabla.sql en la base correcta.
 
 25. ¿Que significa ORA-01017?
-Usuario o contraseña incorrectos/no autorizados. La contraseña usada por la app debe ser la misma contraseña vigente de SYSTEM en la base Oracle.
+Usuario o contraseña incorrectos/no autorizados. La app usa PANADERIA y DB_PASSWORD; SYSTEM y ORACLE_PASSWORD son solo para administrar/inicializar el contenedor.
 
 RECORRIDO DE UNA OPERACION DE CREACION
 1. El usuario llena los controles y pulsa Guardar.
@@ -116,7 +116,7 @@ COMANDOS DE MEMORIA
 Iniciar Oracle:     docker compose up -d
 Ver estado:         docker compose ps
 Ejecutar app:       .\mvnw.cmd clean javafx:run
-Compilar:           .\mvnw.cmd -B clean compile
+Compilar:           .\mvnw.cmd -B clean compile (Windows); bash ./mvnw -B clean compile (macOS/Linux)
 Detener Oracle:     docker compose down
 Reiniciar sin datos: docker compose down -v   (BORRA el volumen local)
 

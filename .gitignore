@@ -1,4 +1,6 @@
 target/
+out/
+.idea/
 .env
 .env.*
 !.env.example
