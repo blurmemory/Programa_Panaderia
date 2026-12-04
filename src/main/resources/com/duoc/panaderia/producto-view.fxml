@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox alignment="TOP_LEFT" minHeight="700.0" minWidth="920.0" prefHeight="820.0" prefWidth="1040.0" spacing="14.0" styleClass="app-root" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.duoc.panaderia.controller.ProductoController">
+    <padding>
+        <Insets bottom="18.0" left="22.0" right="22.0" top="18.0" />
+    </padding>
+    <children>
+        <VBox spacing="5.0" styleClass="screen-header">
+            <children>
+                <Label styleClass="eyebrow" text="SISTEMA DE CONTROL / TURNO NOCTURNO" />
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <Label styleClass="screen-title" text="INVENTARIO DE PANADERÍA" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label styleClass="status-pill" text="●  SESIÓN LOCAL" />
+                    </children>
+                </HBox>
+                <Label styleClass="screen-subtitle" text="El mostrador está en silencio. Comprueba que todo siga aquí." />
+            </children>
+        </VBox>
+
+        <VBox spacing="12.0" styleClass="panel">
+            <children>
+                <Label styleClass="section-title" text="01  /  DATOS DEL PRODUCTO" />
+                <GridPane hgap="12.0" styleClass="form-grid" vgap="10.0">
+                    <columnConstraints>
+                        <ColumnConstraints minWidth="110.0" prefWidth="120.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="180.0" prefWidth="260.0" />
+                        <ColumnConstraints minWidth="120.0" prefWidth="140.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="180.0" prefWidth="260.0" />
+                    </columnConstraints>
+                    <children>
+                        <Label styleClass="field-label" text="ID" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                        <TextField fx:id="txtId" editable="false" promptText="Asignado al guardar" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+
+                        <Label styleClass="field-label" text="Tipo" GridPane.columnIndex="2" GridPane.rowIndex="0" />
+                        <ComboBox fx:id="cmbTipoProducto" maxWidth="Infinity" promptText="Elige una opción" GridPane.columnIndex="3" GridPane.rowIndex="0" />
+
+                        <Label styleClass="field-label" text="Descripción" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                        <TextField fx:id="txtDescripcion" promptText="Ej.: Marraqueta tradicional" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+
+                        <Label styleClass="field-label" text="Stock" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                        <TextField fx:id="txtStock" promptText="Unidades disponibles" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+
+                        <Label styleClass="field-label" text="Precio" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                        <TextField fx:id="txtPrecio" promptText="Ej.: 1250.5" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                        <CheckBox fx:id="chkVegano" text="¿Es vegano?" GridPane.columnIndex="2" GridPane.columnSpan="2" GridPane.rowIndex="2" />
+
+                        <HBox fx:id="boxPan" alignment="CENTER_LEFT" managed="false" spacing="10.0" visible="false" GridPane.columnIndex="0" GridPane.columnSpan="4" GridPane.rowIndex="3">
+                            <children>
+                                <Label prefWidth="120.0" styleClass="field-label" text="Tipo de pan" />
+                                <ComboBox fx:id="cmbTipoPan" prefWidth="240.0" promptText="Marraqueta / Hallulla / Molde" />
+                                <CheckBox fx:id="chkIntegral" text="¿Es integral?" />
+                            </children>
+                        </HBox>
+
+                        <HBox fx:id="boxPastel" alignment="CENTER_LEFT" managed="false" spacing="10.0" visible="false" GridPane.columnIndex="0" GridPane.columnSpan="4" GridPane.rowIndex="4">
+                            <children>
+                                <Label prefWidth="120.0" styleClass="field-label" text="Sabor" />
+                                <ComboBox fx:id="cmbSabor" prefWidth="240.0" promptText="Chocolate / Vainilla / Frutilla" />
+                                <CheckBox fx:id="chkRelleno" text="¿Lleva relleno?" />
+                            </children>
+                        </HBox>
+                    </children>
+               <rowConstraints>
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+               </rowConstraints>
+                </GridPane>
+
+                <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="action-row">
+                    <children>
+                        <Label fx:id="lblModo" styleClass="mode-pill" text="MODO: NUEVO PRODUCTO" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnLimpiar" onAction="#limpiarFormulario" styleClass="button-secondary" text="Limpiar" />
+                        <Button fx:id="btnGuardar" onAction="#guardarProducto" styleClass="button-primary" text="Guardar" />
+                        <Button fx:id="btnActualizar" disable="true" onAction="#actualizarProducto" styleClass="button-warning" text="Actualizar" />
+                        <Button fx:id="btnEliminar" disable="true" onAction="#eliminarProducto" styleClass="button-danger" text="Eliminar" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+
+        <VBox spacing="11.0" styleClass="panel table-panel" VBox.vgrow="ALWAYS">
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <VBox spacing="3.0">
+                            <children>
+                                <Label styleClass="section-title" text="02  /  REGISTRO DE EXISTENCIAS" />
+                                <Label styleClass="panel-caption" text="Una lista pequeña para una noche larga." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label styleClass="status-counter" text="NIVEL DE STOCK  //  CALCULADO" />
+                    </children>
+                </HBox>
+
+                <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="search-row">
+                    <children>
+                        <Label styleClass="field-label" text="BUSCAR ID" />
+                        <TextField fx:id="txtBuscarId" prefWidth="120.0" promptText="N.º" />
+                        <Button fx:id="btnBuscar" onAction="#buscarProducto" styleClass="button-secondary" text="Buscar" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnListar" onAction="#listarProductos" styleClass="button-quiet" text="Ver todos" />
+                    </children>
+                </HBox>
+
+                <TableView fx:id="tableProductos" prefHeight="330.0" prefWidth="960.0" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colId" prefWidth="58.0" text="ID" />
+                        <TableColumn fx:id="colDescripcion" prefWidth="210.0" text="Descripción" />
+                        <TableColumn fx:id="colTipo" prefWidth="195.0" text="Tipo / detalle" />
+                        <TableColumn fx:id="colVegano" prefWidth="76.0" text="Vegano" />
+                        <TableColumn fx:id="colStock" prefWidth="70.0" text="Stock" />
+                        <TableColumn fx:id="colPrecio" prefWidth="110.0" text="Precio" />
+                        <TableColumn fx:id="colNivelStock" prefWidth="130.0" text="Nivel de stock" />
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+    </children>
+</VBox>

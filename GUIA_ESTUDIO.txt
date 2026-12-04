@@ -1,0 +1,124 @@
+GUIA DE ESTUDIO — SISTEMA DE INVENTARIO DE PANADERIA
+Caso 6 | Java 17, JavaFX, Maven y Oracle JDBC
+
+OBJETIVO DEL PROYECTO
+Aplicacion de escritorio para registrar y mantener el inventario de panes y pasteles. La interfaz esta hecha con JavaFX y FXML; Oracle guarda los productos.
+
+MAPA RAPIDO DEL CODIGO
+- PanaderiaApplication: inicia JavaFX, carga producto-view.fxml y su CSS.
+- Launcher: punto de entrada alternativo que llama Application.launch.
+- producto-view.fxml: define campos, botones, alertas indirectamente y la TableView.
+- ProductoController: conecta los controles FXML con la logica de pantalla y las operaciones del repositorio.
+- Producto: clase abstracta con los campos comunes y sus validaciones.
+- Pan / Pastel: subclases con los datos y opciones especificos.
+- ProductoRepository: interfaz de operaciones que usa el controlador.
+- ProductoRepositoryImpl: delega las llamadas al DAO.
+- ProductoDao: interfaz de persistencia.
+- ProductoDaoImpl: SQL JDBC, parametros, lectura de resultados y conversion de filas a objetos.
+- ProductoDaoException: excepcion propia para errores y reglas de persistencia.
+- ConexionDB: lee configuracion local y abre la conexion JDBC.
+- sql/crear_tabla.sql: crea la tabla y agrega ejemplos.
+- docker-compose.yml: ejecuta Oracle Database Free en Docker.
+- pom.xml: dependencias, version Java y plugin de JavaFX.
+- module-info.java: declara los modulos Java requeridos y accesos reflexivos de JavaFX.
+
+PREGUNTAS PROBABLES Y RESPUESTAS
+
+1. ¿Que hace el sistema?
+Permite crear, listar, buscar por ID, actualizar y eliminar panes y pasteles en un inventario Oracle.
+
+2. ¿Por que Producto es abstracta?
+Porque representa los datos comunes de todos los productos y el programa crea instancias concretas de Pan o Pastel, no un Producto generico.
+
+3. ¿Que conceptos de POO aparecen?
+Herencia (Pan y Pastel extienden Producto), encapsulamiento (campos privados con getters/setters), abstraccion (Producto abstracta) y polimorfismo (el DAO y la tabla trabajan con referencias Producto que contienen objetos Pan o Pastel).
+
+4. ¿Que diferencia hay entre DAO y Repository en este proyecto?
+El DAO conoce JDBC y las consultas SQL. El Repository presenta al controlador una interfaz de operaciones y delega su implementacion al DAO, dejando la pantalla menos acoplada a SQL.
+
+5. ¿Como sabe el DAO si una fila es Pan o Pastel?
+Lee la columna categoria. Si contiene "pan", instancia Pan; si contiene "pastel", instancia Pastel. Esa columna es el discriminador del subtipo.
+
+6. ¿Por que los dos tipos se guardan en una tabla?
+Para este caso se eligio una tabla productos con columnas comunes y columnas especificas de ambos subtipos. categoria identifica cual conjunto de campos corresponde. Los campos del subtipo opuesto quedan nulos o con el indicador apagado.
+
+7. ¿Como se guarda un booleano en Oracle?
+Como NUMBER(1), usando 1 para verdadero y 0 para falso, con restricciones CHECK. Se eligio asi para que el esquema sea compatible con Oracle anterior a 23c, que no admite BOOLEAN como tipo de columna SQL.
+
+8. ¿El nivel de stock se guarda en la base de datos?
+No. El controlador lo calcula a partir del stock cuando configura la columna de la TableView: menos de 5 es Critico, menos de 20 es Bajo y desde 20 es Normal. No existe una columna nivelStock en el script SQL.
+
+9. ¿Que ocurre al seleccionar una fila?
+Un listener de selectedItemProperty detecta la seleccion y llama cargarProductoEnFormulario. El controlador rellena los campos, marca el modo de edicion, desactiva Guardar y habilita Actualizar y Eliminar.
+
+10. ¿Como se busca por ID?
+El controlador lee el texto, valida que sea numerico y positivo, pide el producto al repository y, si existe, deja ese producto en la tabla y lo selecciona para cargarlo en el formulario.
+
+11. ¿Como se evita borrar o actualizar por accidente?
+Ambas acciones muestran un Alert de confirmacion. La operacion se hace solo si el usuario elige OK.
+
+12. ¿Donde se validan los datos?
+Primero en el controlador/formulario, para mostrar mensajes claros antes de enviar a la base. Despues en los setters de Producto, Pan y Pastel, para que el modelo mantenga sus reglas incluso si se crea desde otro lugar. Oracle agrega restricciones para valores importantes.
+
+13. ¿Que validaciones principales existen?
+Descripcion obligatoria y hasta 100 caracteres; stock entero entre 0 y 999999; precio numerico y mayor que cero; tipo de pan limitado a Marraqueta, Hallulla o Molde; sabor limitado a Chocolate, Vainilla o Frutilla; los indicadores Boolean no pueden ser null.
+
+14. ¿Por que se usa PreparedStatement?
+Permite enviar parametros separados del SQL, reduce el riesgo de inyeccion SQL y evita concatenar directamente los valores del formulario en la consulta.
+
+15. ¿Que hace try-with-resources?
+Cierra automaticamente Connection, PreparedStatement y ResultSet al salir del bloque, incluso si ocurre una excepcion.
+
+16. ¿Como se genera el ID?
+Oracle define id como identidad con clave primaria. Al insertar, el DAO solicita la clave generada y la asigna al objeto Producto.
+
+17. ¿Que es FXML y que aporta CSS?
+FXML describe la jerarquia visual y los controles fuera del codigo Java. CSS define colores, tipografia y apariencia. FXMLLoader conecta el FXML con ProductoController mediante fx:controller y fx:id.
+
+18. ¿Para que sirve module-info.java?
+Declara que el modulo necesita JavaFX Controls, FXML, SQL y el driver Oracle. Tambien abre el controlador para que FXML inyecte controles y abre el modelo para que JavaFX lea propiedades de la tabla.
+
+19. ¿Como se configura la conexion sin dejar la clave en el codigo?
+ConexionDB lee primero variables del sistema y despues valores locales de .env. Se puede usar DB_URL, DB_USER, DB_PASSWORD y ORACLE_PASSWORD. .env esta ignorado por Git. URL y usuario tienen valores locales por defecto.
+
+20. ¿Que servicio levanta Docker Compose?
+Oracle Database Free, exponiendo el puerto local 1521 y guardando los datos en el volumen oracle-data. El servicio usa ORACLE_PASSWORD del archivo .env al inicializar la base.
+
+21. Si cambio la clave de .env, ¿cambia automaticamente la clave guardada en Oracle?
+No. La variable inicializa la clave cuando el volumen se crea por primera vez. Si el volumen ya existe, la clave debe coincidir con la vigente en la base o se debe cambiar explicitamente en Oracle.
+
+22. ¿Como ejecuto la aplicacion en Windows?
+Desde PowerShell, en la raiz: docker compose up -d; esperar a que Oracle este listo; ejecutar el script SQL una vez en una base vacia; y luego .\mvnw.cmd clean javafx:run.
+
+23. ¿Como se compila sin abrir la ventana?
+Con .\mvnw.cmd -B clean compile.
+
+24. ¿Que significa ORA-00942?
+Oracle no encuentra la tabla en el esquema o servicio al que se conecto. Se debe confirmar FREEPDB1, el usuario y ejecutar sql/crear_tabla.sql en la base correcta.
+
+25. ¿Que significa ORA-01017?
+Usuario o contraseña incorrectos/no autorizados. La contraseña usada por la app debe ser la misma contraseña vigente de SYSTEM en la base Oracle.
+
+RECORRIDO DE UNA OPERACION DE CREACION
+1. El usuario llena los controles y pulsa Guardar.
+2. ProductoController valida entradas y opciones.
+3. construirProducto crea una instancia Pan o Pastel; sus setters vuelven a validar.
+4. El controlador llama ProductoRepository.
+5. ProductoRepositoryImpl delega a ProductoDaoImpl.
+6. El DAO configura PreparedStatement y ejecuta INSERT.
+7. Oracle genera el ID; el DAO lo asigna al objeto.
+8. El controlador limpia el formulario y vuelve a cargar la tabla.
+
+RESPUESTA CORTA PARA PRESENTAR LA ARQUITECTURA
+"La vista FXML envia los eventos al controlador. El controlador valida y trabaja con objetos del modelo. Para persistir llama al repository, que delega en el DAO. El DAO usa JDBC y PreparedStatement para comunicarse con Oracle a traves de ConexionDB. La tabla usa categoria para reconstruir Pan o Pastel. El nivel de stock se calcula en la interfaz y no se guarda."
+
+COMANDOS DE MEMORIA
+Iniciar Oracle:     docker compose up -d
+Ver estado:         docker compose ps
+Ejecutar app:       .\mvnw.cmd clean javafx:run
+Compilar:           .\mvnw.cmd -B clean compile
+Detener Oracle:     docker compose down
+Reiniciar sin datos: docker compose down -v   (BORRA el volumen local)
+
+CONSEJO PARA LA DEFENSA
+Explica el camino de una accion usando nombres concretos: vista -> controlador -> repository -> DAO -> ConexionDB/Oracle. Si te preguntan algo que no recuerdas, ubica primero la clase responsable en el mapa de arriba y describe su funcion sin inventar.
