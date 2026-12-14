@@ -1,6 +1,6 @@
 # Guía de estudio y presentación — Programa Panadería
 
-Material basado en el código de este repositorio. Se incorpora `Galleta` como tercer subtipo y una consulta independiente que muestra el detalle de un ID en una ventana `Alert`.
+Material basado en el código de este repositorio. Se incorpora `Galleta` como tercer subtipo y una consulta independiente que muestra el detalle de un ID en una ventana `Alert`
 
 ## A. Qué se agregó
 
