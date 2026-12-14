@@ -1,6 +1,6 @@
 # Guía rápida — Cuestionario de Java (50 preguntas)
 
-Repaso breve basado en el banco de preguntas y su clave de respuestas. Estudia primero los bloques y después tapa las respuestas de la sección 3.
+Repaso breve basado en el banco de preguntas y su clave de respuestas. Estudia primero los bloques y después tapa las respuestas de la sección 3
 
 ## 1. Temas que se repiten
 
