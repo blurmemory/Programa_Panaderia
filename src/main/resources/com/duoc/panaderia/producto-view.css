@@ -265,3 +265,10 @@
     -fx-background-color: #17121d;
     -fx-background-radius: 0;
 }
+
+.text-field.invalid-field,
+.combo-box.invalid-field {
+    -fx-border-color: #ff617b;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 3px;
+}

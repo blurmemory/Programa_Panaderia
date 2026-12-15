@@ -1,200 +1,187 @@
 # Sistema de inventario de panadería y pastelería
 
-Proyecto del **Caso 6**: aplicación de escritorio para administrar productos de una panadería. Está desarrollado en Java 17, Maven y JavaFX, usa FXML para la vista y Oracle Database Free para guardar panes y pasteles.
+Aplicación de escritorio para administrar el inventario de una panadería: registra, lista, busca, actualiza y elimina panes, pasteles y galletas. Resuelve el control manual de productos y stock en un solo catálogo. Está hecha con Java 17+, Maven, JavaFX/FXML, JDBC y Oracle Database Free.
 
-## Qué permite hacer
+## Funcionalidades
 
-- Crear productos de tipo pan o pastel.
-- Listar el inventario completo y buscar un producto por ID.
-- Seleccionar un producto de la tabla para cargarlo en el formulario.
-- Actualizar y eliminar el producto seleccionado, previa confirmación.
-- Ver el nivel de stock calculado en pantalla:
-  - Menos de 5 unidades: **Crítico**.
-  - De 5 a 19 unidades: **Bajo**.
-  - 20 unidades o más: **Normal**.
+- CRUD de `Pan`, `Pastel` y `Galleta`, con ID generado por Oracle.
+- La tabla muestra los tres tipos y sus detalles; seleccionar una fila carga el formulario.
+- “Buscar en tabla” conserva la búsqueda anterior por ID. “Consultar detalle por ID” es independiente y presenta un `Alert` sin cambiar el contenido de la tabla.
+- Confirmación antes de actualizar o eliminar.
+- Validación tanto en los formularios como en setters del modelo.
+- Nivel de stock calculado en Java: menor que 5 = **Crítico**, menor que 20 = **Bajo**, otro caso = **Normal**. No se guarda en Oracle.
 
-El nivel de stock se deriva del valor actual de `stock` en Java. **No es una columna de Oracle ni se persiste.**
+## Modelo
 
-## Modelo de productos
+`Producto` es la clase abstracta con ID, vegano, descripción, stock y precio. `Pan` añade integral y tipo (`Marraqueta`, `Hallulla`, `Molde`); `Pastel` añade relleno y sabor (`Chocolate`, `Vainilla`, `Frutilla`); `Galleta` añade tipo (`Avena`, `Chocolate`, `Mantequilla`), sin azúcar, unidades por paquete (1–100) y peso en gramos (>0 y ≤5000).
 
-`Producto` es abstracta y reúne los campos compartidos: ID, indicador vegano, descripción, stock y precio. `Pan` y `Pastel` heredan esos campos y agregan sus datos propios:
+## Arquitectura y estructura
 
-| Clase | Datos específicos | Opciones válidas |
-| --- | --- | --- |
-| `Pan` | Integral, tipo de pan | Marraqueta, Hallulla, Molde |
-| `Pastel` | Lleva relleno, sabor | Chocolate, Vainilla, Frutilla |
+El flujo de persistencia es **FXML/View → Controller → Repository → DAO → ConexionDB → Oracle**. El camino de lectura vuelve del DAO al Controller.
 
-Los valores se validan en el formulario antes de crear o actualizar, y también en los setters del modelo. La base impone restricciones adicionales para los valores y el stock.
+| Ruta | Responsabilidad |
+|---|---|
+| `model/` | `Producto`, `Pan`, `Pastel`, `Galleta`; datos y reglas de modelo |
+| `ejecutar-panaderia.bat` | Comprueba JDK y configuración local y ejecuta la aplicación en Windows |
+| `controller/ProductoController.java` | Eventos JavaFX, validación de formulario, alertas y coordinación |
+| `resources/.../producto-view.fxml` | Controles, formulario, acciones y `TableView` |
+| `resources/.../producto-view.css` | Estilos de la vista |
+| `repository/ProductoRepository*.java` | Contrato que usa el controller y delegación a DAO |
+| `dao/ProductoDao*.java` | SQL con JDBC, parámetros, lectura y mapeo de filas |
+| `database/ConexionDB.java` | Lee configuración local y abre conexión Oracle |
+| `sql/crear_usuario.sql` | Usuario de aplicación en una instalación nueva |
+| `sql/crear_tabla.sql` | Esquema inicial para Pan, Pastel y Galleta, con ejemplos |
+| `sql/migracion_galleta.sql` | Amplía una tabla existente sin modificar filas |
+| `docs/GUIA_ESTUDIO_PRESENTACION.md` | Explicación detallada y preparación oral |
 
-## Estructura del repositorio
-
-```text
-Programa_Panaderia/
-├── pom.xml                         Dependencias y configuración de Maven/JavaFX
-├── docker-compose.yml              Servicio local Oracle Database Free
-├── .env.example                    Plantilla de configuración local
-├── .env                            Credenciales locales (no se versionan)
-├── sql/crear_usuario.sql           Crea el usuario de aplicación en Oracle
-├── sql/crear_tabla.sql             Esquema y datos de ejemplo
-└── src/main/
-    ├── java/module-info.java       Módulos Java y accesos JavaFX
-    ├── java/com/duoc/panaderia/
-    │   ├── Launcher.java           Punto de entrada alternativo
-    │   ├── PanaderiaApplication.java Arranca la ventana JavaFX
-    │   ├── model/                  Producto, Pan y Pastel
-    │   ├── view/                   La vista se encuentra en resources, no en paquete Java
-    │   ├── controller/             ProductoController: eventos y presentación
-    │   ├── repository/             Interfaz y delegación de operaciones
-    │   ├── dao/                    SQL JDBC, interfaz y excepción propia
-    │   └── database/               ConexionDB: configuración y conexión Oracle
-    └── resources/com/duoc/panaderia/
-        ├── producto-view.fxml      Formulario, botones y TableView
-        └── producto-view.css       Estilos de la interfaz
-```
-
-La vista está en FXML bajo `resources`; `view/` se muestra en el árbol como responsabilidad lógica, pero **no existe un paquete Java `view`**. La arquitectura separa estas responsabilidades:
-
-- **Model:** representa y valida los productos.
-- **View:** define controles y layout en FXML, con estilos CSS.
-- **Controller:** recibe los eventos de los controles, valida entradas, muestra alertas y coordina la pantalla.
-- **Repository:** interfaz que consume el controlador e implementación que delega al DAO.
-- **DAO:** interfaz y `ProductoDaoImpl`, que ejecuta consultas preparadas JDBC y convierte filas en objetos.
-- **ConexionDB:** obtiene la URL, el usuario y la contraseña y abre conexiones con `DriverManager`.
-
-Las operaciones SQL usan `PreparedStatement`, recursos autocerrables (`try-with-resources`) y una excepción de dominio `ProductoDaoException` para comunicar errores de persistencia.
-
-## Cómo se representan los subtipos en Oracle
-
-El script `sql/crear_tabla.sql` crea una tabla `productos` para las dos subclases. La columna `categoria` es el discriminador: `pan` o `pastel`. Los campos propios de ambos subtipos están en la misma tabla; los que no corresponden se guardan como `NULL` o con el indicador apagado. El DAO consulta la categoría y reconstruye un objeto `Pan` o `Pastel`.
-
-Los campos booleanos se almacenan como `NUMBER(1)` con restricciones a `0` y `1`, para funcionar también con Oracle anterior a 23c, donde `BOOLEAN` no es un tipo de columna SQL. El precio se define como `BINARY_DOUBLE`. La clave primaria usa una identidad de Oracle.
+El DAO usa `PreparedStatement`, `try-with-resources`, recuperación de ID con `getGeneratedKeys()` y traduce errores a `ProductoDaoException`. `categoria` discrimina la subclase en la tabla `PRODUCTOS`. Los booleanos se guardan como `NUMBER(1)` para compatibilidad con Oracle anteriores a 23c; el nivel de stock es solo una propiedad calculada de presentación.
 
 ## Requisitos
 
-- Windows, macOS o Linux con soporte para Docker Desktop/Docker Engine y la imagen Oracle Database Free.
-- JDK 17 o superior (JavaFX configurado en `pom.xml` es versión 21.0.6).
-- Docker Desktop con Docker Compose.
-- Puerto `1521` disponible.
-- Conexión a Internet en la primera compilación para descargar Maven y dependencias.
-- Una cuenta Oracle Container Registry que haya aceptado los términos de la imagen Database Free.
+- JDK 17 o superior (JavaFX está configurado desde Maven).
+- No hace falta instalar Maven si se usa el Maven Wrapper incluido (`mvnw.cmd`).
+- Acceso a un esquema Oracle `PANADERIA`; Docker Desktop/Compose y puerto 1521 solo son necesarios si cada PC alojará su propia base local.
+- IntelliJ IDEA es opcional. La primera compilación requiere conexión a Internet para descargar dependencias.
 
-## Preparar Oracle y ejecutar
+Oracle Free tiene límites de recursos (hasta 2 CPU, 2 GB para SGA/PGA y 12 GB de datos de usuario). Docker Desktop requiere virtualización habilitada y espacio suficiente para descargar la imagen. Si el computador institucional no permite usar Docker, puedes conectar la aplicación a una base Oracle compartida; consulta **Base Oracle compartida** más abajo. [Requisitos de Oracle Database Free](https://www.oracle.com/database/free/faq/)
 
-Los pasos de base de datos se ejecutan una vez en una instalación nueva. Para Windows, abre PowerShell en la raíz del proyecto. En macOS/Linux usa la terminal y cambia `.\` por `./` en las rutas locales.
+## Pasar el proyecto a otro PC Windows
 
-1. En [Oracle Container Registry](https://container-registry.oracle.com/ords/ocr/ba/database/free), inicia sesión y acepta los términos de uso de **Oracle Database Free**. Después inicia sesión con Docker:
+No copies únicamente `target/` ni una carpeta de clases compiladas. Clona el repositorio completo, porque el Wrapper, FXML, CSS, SQL y configuración Maven están versionados:
 
-   ```bash
+```powershell
+git clone https://github.com/blurmemory/Programa_Panaderia.git
+Set-Location .\Programa_Panaderia
+```
+
+Instala JDK 17 o superior y, si usarás Oracle en ese mismo PC, Docker Desktop con Docker Compose. El proyecto no incluye Java ni el motor Oracle: Maven descarga las dependencias Java al compilar y Docker descarga Oracle Free. Para la primera ejecución se necesita conexión a Internet.
+
+Después configura `.env` en esa copia y prepara la base siguiendo **Instalación nueva de Oracle** o **Base existente: agregar Galleta**. Si usarás una base compartida, sigue la siguiente sección. Cuando Oracle y la tabla estén disponibles, inicia la aplicación con:
+
+```powershell
+.\ejecutar-panaderia.bat
+```
+
+El archivo `.bat` trabaja desde su propia carpeta, comprueba que exista JDK 17+ y crea `.env` desde `.env.example` si falta; abre el Bloc de notas para que completes la clave. No crea ni modifica tablas. En equipos sin políticas que permitan ejecutar `.bat`, puedes usar los comandos Maven de la sección **Compilar y ejecutar en Windows**.
+
+## Base Oracle compartida
+
+Si Oracle corre en otro computador o servidor, no uses `localhost`: esa dirección apunta al computador donde se ejecuta la aplicación. En el `.env` de cada equipo configura `DB_URL` con el nombre o la IP del servidor Oracle, por ejemplo:
+
+```text
+DB_URL=jdbc:oracle:thin:@//192.168.1.25:1521/FREEPDB1
+```
+
+Usa la dirección real que entregue el administrador de la base. El servidor debe estar encendido, aceptar conexiones de red en el puerto 1521, y el usuario `PANADERIA` debe tener la tabla actualizada con la migración. En este modo no necesitas levantar el servicio Docker local; tampoco necesitas distribuir ni copiar su volumen. No subas `.env`: cada PC configura su propio archivo local.
+
+## Configuración local
+
+En PowerShell, desde la raíz:
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Si `.env` ya existe, consérvalo y edita solo las variables que necesites.
+
+Edita únicamente el archivo local `.env` y define:
+
+| Variable | Uso |
+|---|---|
+| `ORACLE_PASSWORD` | Contraseña administrativa `SYSTEM` inicial del contenedor Oracle nuevo |
+| `DB_USER` | Usuario que usa la aplicación; normalmente `PANADERIA` |
+| `DB_PASSWORD` | Contraseña de ese usuario de aplicación |
+| `DB_URL` | URL JDBC; por defecto `jdbc:oracle:thin:@//localhost:1521/FREEPDB1` |
+
+`.env.example` contiene solo valores ficticios. No compartas ni subas `.env`. Cambiar `ORACLE_PASSWORD` en `.env` no cambia una contraseña de `SYSTEM` almacenada en un volumen que ya existe; `ORACLE_PASSWORD` solo inicializa una base nueva. `ConexionDB` lee variables del sistema y luego el `.env` en el directorio desde el cual se ejecuta.
+
+## Instalación nueva de Oracle
+
+Estos pasos crean una base nueva. No los repitas sobre una base de datos existente: `crear_tabla.sql` crea la tabla y carga ejemplos.
+
+1. Acepta los términos de Oracle Database Free y autentícate con Docker:
+
+   ```powershell
    docker login container-registry.oracle.com
    ```
 
-2. Crea la configuración privada a partir de la plantilla:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-   En macOS/Linux: `cp .env.example .env`.
-
-   Edita `.env` y reemplaza las dos contraseñas de ejemplo. `ORACLE_PASSWORD` es para el usuario administrativo `SYSTEM` del contenedor nuevo; `DB_PASSWORD` será la contraseña del usuario de aplicación `PANADERIA`. Usa una clave local compatible con Oracle. No compartas ni publiques `.env`.
-
-3. Inicia Oracle y espera a que el servicio esté listo:
+2. Completa `.env` con contraseñas locales propias e inicia Oracle:
 
    ```powershell
    docker compose up -d
    docker compose ps
    ```
 
-   Espera a que el servicio figure como `healthy`. El primer arranque puede tardar varios minutos y descargar una imagen grande. Docker Compose asigna un nombre propio al contenedor para evitar choques con otros proyectos.
+   Espera a que `oracle-free` indique estado saludable.
 
-4. Crea el usuario de aplicación en la PDB `FREEPDB1`. Copia el script al contenedor e inicia SQL*Plus conectado como `SYSTEM`:
+3. Crea el usuario `PANADERIA` en `FREEPDB1`:
 
    ```powershell
    docker compose cp .\sql\crear_usuario.sql oracle-free:/tmp/crear_usuario.sql
    docker compose exec -it oracle-free sqlplus -L system@//localhost:1521/FREEPDB1
    ```
 
-   En macOS/Linux, usa `./sql/crear_usuario.sql` como ruta local en el comando `docker compose cp`.
-
-   SQL*Plus solicitará la clave `ORACLE_PASSWORD`. En el prompt `SQL>` ejecuta:
+   Cuando SQL*Plus pida contraseña, escribe `ORACLE_PASSWORD`; luego en `SQL>`:
 
    ```sql
    @/tmp/crear_usuario.sql
    exit
    ```
 
-   Cuando el script la solicite, escribe la misma clave definida como `DB_PASSWORD` en `.env`. El usuario obtiene permisos solo para conectarse y crear sus tablas.
+   Cuando el script lo pida, introduce la clave que configuraste como `DB_PASSWORD`.
 
-5. Crea `PANADERIA.PRODUCTOS` y carga los cinco datos de ejemplo conectándote como el usuario de aplicación:
+4. Crea la tabla y seis datos de demostración conectándote como `PANADERIA`:
 
    ```powershell
    docker compose cp .\sql\crear_tabla.sql oracle-free:/tmp/crear_tabla.sql
    docker compose exec -it oracle-free sqlplus -L PANADERIA@//localhost:1521/FREEPDB1
    ```
 
-   En macOS/Linux, usa `./sql/crear_tabla.sql` como ruta local en el comando `docker compose cp`.
+   Escribe `DB_PASSWORD` y ejecuta `@/tmp/crear_tabla.sql`, luego `exit`.
 
-   Escribe la clave `DB_PASSWORD` cuando SQL*Plus la solicite y ejecuta:
+## Base existente: agregar Galleta
 
-   ```sql
-   @/tmp/crear_tabla.sql
-   exit
-   ```
-
-   Este script se ejecuta una sola vez en una base nueva. No lo ejecutes si ya existe `PANADERIA.PRODUCTOS`: incluye la creación de la tabla y los datos de ejemplo.
-
-6. Configura `JAVA_HOME` para que apunte a la carpeta del JDK instalado. En PowerShell, reemplaza la ruta de ejemplo por la ruta real de tu JDK:
-
-   ```powershell
-   $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
-   $env:Path = "$env:JAVA_HOME\bin;$env:Path"
-   ```
-
-   En macOS/Linux, configura `JAVA_HOME` según la ubicación de tu JDK y añade `$JAVA_HOME/bin` a `PATH`.
-
-7. Compila y abre la aplicación desde la raíz del proyecto:
-
-   ```powershell
-   .\mvnw.cmd clean javafx:run
-   ```
-
-   En macOS/Linux, ejecuta `bash ./mvnw clean javafx:run` (el wrapper incluido no depende de que Git conserve permisos de ejecución). El Maven Wrapper descarga la versión de Maven declarada por el repositorio; no es necesario instalar Maven por separado. `ConexionDB` lee `.env` desde el directorio actual.
-
-8. Para detener Oracle sin borrar sus datos:
-
-   ```powershell
-   docker compose down
-   ```
-
-   `docker compose down -v` elimina el volumen de la base y sus datos; no lo uses para detener el proyecto normalmente.
-
-## Configuración de conexión
-
-`ConexionDB` busca las variables de entorno del sistema primero y después los valores del archivo `.env`. Acepta `DB_URL`, `DB_USER` y `DB_PASSWORD`. La URL y el usuario predeterminados son:
-
-```text
-jdbc:oracle:thin:@//localhost:1521/FREEPDB1
-PANADERIA
-```
-
-La aplicación usa `DB_PASSWORD`; Docker usa `ORACLE_PASSWORD` solo para inicializar la clave de `SYSTEM` al crear una base nueva. Son credenciales separadas. Cambiar `.env` no cambia las contraseñas guardadas en un volumen ya existente. En ese caso, conserva las claves vigentes o actualiza conscientemente la configuración local.
-
-### Errores frecuentes
-
-- **`module not found: javafx.controls` / `javafx.fxml` / `com.oracle.database.jdbc`:** abre el proyecto como Maven en IntelliJ, recarga los proyectos Maven y comprueba que Maven pueda descargar dependencias y que esté seleccionado JDK 17 o superior. Inicia con `mvnw.cmd javafx:run`, no ejecutando una clase suelta sin classpath.
-- **Falta la contraseña (`DB_PASSWORD`):** copia `.env.example` a `.env`, configura `DB_PASSWORD` y ejecuta desde la raíz del proyecto.
-- **`ORA-01017` (credenciales rechazadas):** comprueba que `DB_PASSWORD` coincida con la clave de `PANADERIA` y que `ORACLE_PASSWORD` coincida con la clave de `SYSTEM` guardada en el volumen.
-- **`ORA-00942` (tabla no existe):** verifica `DB_USER=PANADERIA`, el servicio `FREEPDB1` y que hayas creado la tabla conectándote como PANADERIA.
-- **Puerto ocupado o Docker no listo:** revisa Docker Desktop, el estado del servicio con `docker compose ps` y que el puerto local `1521` esté libre.
-
-## Compilar
-
-Para comprobar el código sin abrir la ventana:
+No vuelvas a ejecutar `crear_tabla.sql` si `PANADERIA.PRODUCTOS` ya existe. Usa la migración dedicada, conectada como `PANADERIA` a `FREEPDB1`:
 
 ```powershell
-.\mvnw.cmd -B clean compile
+docker compose cp .\sql\migracion_galleta.sql oracle-free:/tmp/migracion_galleta.sql
+docker compose exec -it oracle-free sqlplus -L PANADERIA@//localhost:1521/FREEPDB1
 ```
 
-En macOS/Linux: `bash ./mvnw -B clean compile`.
+Escribe la contraseña de `PANADERIA` y ejecuta:
 
-Este comando compila, pero no verifica por sí mismo que Oracle esté accesible ni prueba las operaciones CRUD contra una base real.
+```sql
+@/tmp/migracion_galleta.sql
+exit
+```
+
+La migración agrega las cuatro columnas si faltan y amplía la restricción de categoría; no inserta, cambia ni elimina registros y no recrea la tabla. Está diseñada para repetirse. El script se entrega para que lo ejecute el dueño de la base; este repositorio no ha aplicado la migración a una Oracle en vivo.
+
+## Compilar y ejecutar en Windows
+
+Instala JDK 17 y configura `JAVA_HOME` a su carpeta. Ejemplo para la sesión actual de PowerShell (ajusta la ruta):
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+.\mvnw.cmd -B clean compile
+.\mvnw.cmd javafx:run
+```
+
+Maven puede invocarse directamente si está instalado (`mvn clean compile`, `mvn javafx:run`). Para usar IntelliJ, abre el `pom.xml` como proyecto Maven, selecciona JDK 17+ y recarga dependencias.
+
+## Uso de la aplicación
+
+Elige tipo de producto y completa campos comunes y específicos; **Guardar** registra un elemento. La tabla presenta el inventario. **Buscar en tabla** localiza por ID y selecciona el resultado; **Consultar detalle por ID** muestra los campos en un `Alert` sin filtrar la tabla. Seleccionar una fila carga los datos y habilita **Actualizar** y **Eliminar**, ambos con confirmación. **Ver todos** repone el listado.
+
+## Errores comunes
+
+- **Módulos JavaFX o driver Oracle no encontrados:** recarga Maven y ejecuta por `mvnw.cmd`, no como clase Java suelta; comprueba `JAVA_HOME` y conexión a Internet.
+- **No se encontró `DB_PASSWORD`:** crea `.env` desde `.env.example` y completa la clave del usuario `PANADERIA`.
+- **ORA-01017:** comprueba usuario, clave de aplicación y `FREEPDB1`; la clave `SYSTEM` es distinta.
+- **ORA-00942:** comprueba que estés conectado como `PANADERIA` al servicio correcto y que hayas creado la tabla.
+- **ORA-00904 con `PESOGRAMOS`, `TIPOGALLETA` u otra columna de Galleta:** aplica `sql/migracion_galleta.sql` en la base a la que apunta `DB_URL`, conectado como `PANADERIA`.
+- **`oracle-free` no está ejecutándose:** inicia Docker Desktop y corre `docker compose up -d` desde esta carpeta.
+- **No aparecen galletas en una tabla antigua:** aplica `sql/migracion_galleta.sql` conectado como `PANADERIA`.
+
+La compilación no demuestra acceso a Oracle ni sustituye una prueba de CRUD contra una base real.

@@ -3,8 +3,8 @@
 -- Ejecutar conectado como PANADERIA sobre FREEPDB1.
 -- Los indicadores usan NUMBER(1) para compatibilidad con versiones anteriores
 -- a Oracle 23c, que no tienen BOOLEAN como tipo de columna SQL.
--- Una sola tabla persiste Producto y sus subclases Pan y Pastel.
--- La columna "categoria" ('pan' | 'pastel') indica la subclase.
+-- Una sola tabla persiste Producto y sus subclases Pan, Pastel y Galleta.
+-- La columna "categoria" ('pan' | 'pastel' | 'galleta') indica la subclase.
 -- ============================================================
 
 WHENEVER SQLERROR EXIT SQL.SQLCODE
@@ -20,9 +20,13 @@ CREATE TABLE productos (
     tipoPan       VARCHAR2(20),                     -- solo Pan
     llevaRelleno  NUMBER(1) DEFAULT 0 NOT NULL,   -- solo Pastel
     sabor         VARCHAR2(20),                     -- solo Pastel
+    tipoGalleta   VARCHAR2(20),                     -- solo Galleta
+    sinAzucar     NUMBER(1),                         -- solo Galleta
+    unidadesPorPaquete NUMBER(3),                    -- solo Galleta
+    pesoGramos    BINARY_DOUBLE,                     -- solo Galleta
     categoria     VARCHAR2(20) NOT NULL,
 
-    CONSTRAINT ck_productos_categoria CHECK (categoria IN ('pan', 'pastel')),
+    CONSTRAINT ck_productos_categoria CHECK (categoria IN ('pan', 'pastel', 'galleta')),
     CONSTRAINT ck_productos_stock     CHECK (stock >= 0),
     CONSTRAINT ck_productos_vegano    CHECK (vegano IN (0, 1)),
     CONSTRAINT ck_productos_integral  CHECK (esIntegral IN (0, 1)),
@@ -31,7 +35,12 @@ CREATE TABLE productos (
     CONSTRAINT ck_productos_pan       CHECK (categoria <> 'pan' OR
         (tipoPan IN ('Marraqueta', 'Hallulla', 'Molde') AND sabor IS NULL)),
     CONSTRAINT ck_productos_pastel    CHECK (categoria <> 'pastel' OR
-        (sabor IN ('Chocolate', 'Vainilla', 'Frutilla') AND tipoPan IS NULL))
+        (sabor IN ('Chocolate', 'Vainilla', 'Frutilla') AND tipoPan IS NULL)),
+    CONSTRAINT ck_productos_galleta CHECK (categoria <> 'galleta' OR
+        (NVL(CASE WHEN tipoGalleta IN ('Avena', 'Chocolate', 'Mantequilla') THEN 1 ELSE 0 END, 0) = 1
+         AND NVL(CASE WHEN sinAzucar IN (0, 1) THEN 1 ELSE 0 END, 0) = 1
+         AND NVL(CASE WHEN unidadesPorPaquete BETWEEN 1 AND 100 THEN 1 ELSE 0 END, 0) = 1
+         AND NVL(CASE WHEN pesoGramos > 0 AND pesoGramos <= 5000 THEN 1 ELSE 0 END, 0) = 1))
 );
 
 -- Datos de ejemplo
@@ -45,5 +54,8 @@ INSERT INTO productos (descripcion, vegano, stock, precio, llevaRelleno, sabor, 
 VALUES ('Torta de chocolate con manjar', 0, 8, 12990, 1, 'Chocolate', 'pastel');
 INSERT INTO productos (descripcion, vegano, stock, precio, llevaRelleno, sabor, categoria)
 VALUES ('Kuchen de frutilla', 0, 25, 8990, 0, 'Frutilla', 'pastel');
+INSERT INTO productos (descripcion, vegano, stock, precio, tipoGalleta, sinAzucar,
+                       unidadesPorPaquete, pesoGramos, categoria)
+VALUES ('Galletas de avena sin azúcar', 1, 30, 1990, 'Avena', 1, 12, 240, 'galleta');
 
 COMMIT;

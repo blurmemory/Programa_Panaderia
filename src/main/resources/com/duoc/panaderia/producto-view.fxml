@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox alignment="TOP_LEFT" minHeight="700.0" minWidth="920.0" prefHeight="820.0" prefWidth="1040.0" spacing="14.0" styleClass="app-root" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.duoc.panaderia.controller.ProductoController">
+<VBox alignment="TOP_LEFT" minHeight="780.0" minWidth="940.0" prefHeight="920.0" prefWidth="1100.0" spacing="14.0" styleClass="app-root" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.duoc.panaderia.controller.ProductoController">
     <padding>
         <Insets bottom="18.0" left="22.0" right="22.0" top="18.0" />
     </padding>
@@ -66,8 +66,24 @@
                                 <CheckBox fx:id="chkRelleno" text="¿Lleva relleno?" />
                             </children>
                         </HBox>
+
+                        <HBox fx:id="boxGalleta" alignment="CENTER_LEFT" managed="false" spacing="9.0" visible="false" GridPane.columnIndex="0" GridPane.columnSpan="4" GridPane.rowIndex="5">
+                            <children>
+                                <Label prefWidth="120.0" styleClass="field-label" text="Tipo de galleta" />
+                                <ComboBox fx:id="cmbTipoGalleta" prefWidth="180.0" promptText="Avena / Chocolate / Mantequilla" />
+                                <CheckBox fx:id="chkSinAzucar" text="¿Sin azúcar?" />
+                                <Label styleClass="field-label" text="Unidades / paquete" />
+                                <TextField fx:id="txtUnidadesPorPaquete" prefWidth="95.0" promptText="1 a 100" />
+                                <Label styleClass="field-label" text="Peso (g)" />
+                                <TextField fx:id="txtPesoGramos" prefWidth="105.0" promptText="Hasta 5000" />
+                            </children>
+                        </HBox>
                     </children>
                <rowConstraints>
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
                   <RowConstraints />
                   <RowConstraints />
                   <RowConstraints />
@@ -105,8 +121,9 @@
                 <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="search-row">
                     <children>
                         <Label styleClass="field-label" text="BUSCAR ID" />
-                        <TextField fx:id="txtBuscarId" prefWidth="120.0" promptText="N.º" />
-                        <Button fx:id="btnBuscar" onAction="#buscarProducto" styleClass="button-secondary" text="Buscar" />
+                        <TextField fx:id="txtBuscarId" prefWidth="100.0" promptText="N.º" />
+                        <Button fx:id="btnBuscar" onAction="#buscarProducto" styleClass="button-secondary" text="Buscar en tabla" />
+                        <Button fx:id="btnConsultarDetalle" onAction="#consultarDetallePorId" styleClass="button-primary" text="Consultar detalle por ID" />
                         <Region HBox.hgrow="ALWAYS" />
                         <Button fx:id="btnListar" onAction="#listarProductos" styleClass="button-quiet" text="Ver todos" />
                     </children>

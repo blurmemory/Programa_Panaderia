@@ -104,8 +104,12 @@ public class ConexionDB {
                         + "tipoPan VARCHAR2(20), "
                         + "llevaRelleno NUMBER(1) DEFAULT 0 NOT NULL, "
                         + "sabor VARCHAR2(20), "
+                        + "tipoGalleta VARCHAR2(20), "
+                        + "sinAzucar NUMBER(1), "
+                        + "unidadesPorPaquete NUMBER(3), "
+                        + "pesoGramos BINARY_DOUBLE, "
                         + "categoria VARCHAR2(20) NOT NULL, "
-                        + "CONSTRAINT ck_productos_categoria CHECK (categoria IN ('pan', 'pastel')), "
+                        + "CONSTRAINT ck_productos_categoria CHECK (categoria IN ('pan', 'pastel', 'galleta')), "
                         + "CONSTRAINT ck_productos_stock CHECK (stock >= 0), "
                         + "CONSTRAINT ck_productos_vegano CHECK (vegano IN (0, 1)), "
                         + "CONSTRAINT ck_productos_integral CHECK (esIntegral IN (0, 1)), "
@@ -114,7 +118,12 @@ public class ConexionDB {
                         + "CONSTRAINT ck_productos_pan CHECK (categoria <> 'pan' OR "
                         + "(tipoPan IN ('Marraqueta', 'Hallulla', 'Molde') AND sabor IS NULL)), "
                         + "CONSTRAINT ck_productos_pastel CHECK (categoria <> 'pastel' OR "
-                        + "(sabor IN ('Chocolate', 'Vainilla', 'Frutilla') AND tipoPan IS NULL))"
+                        + "(sabor IN ('Chocolate', 'Vainilla', 'Frutilla') AND tipoPan IS NULL)), "
+                        + "CONSTRAINT ck_productos_galleta CHECK (categoria <> 'galleta' OR "
+                        + "(NVL(CASE WHEN tipoGalleta IN ('Avena', 'Chocolate', 'Mantequilla') THEN 1 ELSE 0 END, 0) = 1 "
+                        + "AND NVL(CASE WHEN sinAzucar IN (0, 1) THEN 1 ELSE 0 END, 0) = 1 "
+                        + "AND NVL(CASE WHEN unidadesPorPaquete BETWEEN 1 AND 100 THEN 1 ELSE 0 END, 0) = 1 "
+                        + "AND NVL(CASE WHEN pesoGramos > 0 AND pesoGramos <= 5000 THEN 1 ELSE 0 END, 0) = 1))"
                         + ")";
         try (
                 Connection con = ConexionDB.obtenerConexion();
