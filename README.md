@@ -209,4 +209,4 @@ Al seleccionar una fila, sus datos aparecen en el formulario. Desde ahí puedo *
 - **No se inicia `oracle-free`:** abre Docker Desktop y ejecuta `docker compose up -d` desde la carpeta del proyecto.
 - **La aplicación no encuentra Oracle desde otro PC:** revisa `DB_URL`, la dirección del servidor y que la red permita conectarse al puerto 1521.
 
-Compilar el proyecto confirma que el código Java compila; para probar las operaciones también se necesita una base Oracle disponible.
+
