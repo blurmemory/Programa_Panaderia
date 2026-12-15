@@ -86,5 +86,3 @@ BEGIN
         || 'AND NVL(CASE WHEN PESOGRAMOS > 0 AND PESOGRAMOS <= 5000 THEN 1 ELSE 0 END, 0) = 1)');
 END;
 /
-
-PROMPT Migración Galleta aplicada. No se modificaron ni eliminaron filas.
